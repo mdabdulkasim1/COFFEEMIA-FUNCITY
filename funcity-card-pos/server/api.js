@@ -203,10 +203,11 @@ function resolvePurchase(db, data) {
     if (!p) throw new ApiError(404, 'Package not found.');
     return { credits: p.credits + p.bonus, amount: p.price, package_id: p.id, label: p.name };
   }
-  const credits = intCredits(data.credits ?? 0);
-  if (credits < 0) throw new ApiError(400, 'Credits cannot be negative.');
-  const amount = data.amount != null && data.amount !== '' ? money(data.amount) : Math.round(credits * Number(s.credit_price) * 100) / 100;
-  return { credits, amount, package_id: null, label: credits ? `${credits} points` : 'no points' };
+  const paid = intCredits(data.credits ?? 0);
+  if (paid < 0) throw new ApiError(400, 'Points cannot be negative.');
+  const amount = data.amount != null && data.amount !== '' ? money(data.amount) : Math.round(paid * Number(s.credit_price) * 100) / 100;
+  const bonus = Math.floor(paid * (Number(s.custom_bonus_percent) || 0) / 100);
+  return { credits: paid + bonus, amount, package_id: null, label: paid ? (bonus ? `${paid} + ${bonus} free points` : `${paid} points`) : 'no points' };
 }
 
 export function issueCard(db, data) {

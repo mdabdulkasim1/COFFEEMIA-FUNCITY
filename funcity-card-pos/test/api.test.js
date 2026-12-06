@@ -40,7 +40,7 @@ test('issue card with 100-point package: 100 points, price + optional deposit du
   const r = await call('POST', '/api/cards/issue', { uid: '0001 2345', card_no: 'FC-001', holder_name: 'Omar', package_id: 2, method: 'cash', deposit: 10 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.card.uid, '00012345');
-  assert.equal(r.data.card.balance, 100);
+  assert.equal(r.data.card.balance, 110, '₹100 card = 100 + 10 free');
   assert.equal(r.data.card.deposit, 10);
   assert.equal(r.data.total_due, 110);
   const dup = await call('POST', '/api/cards/issue', { uid: '00012345', package_id: 1 });
@@ -56,7 +56,7 @@ test('unknown card lookup returns found:false', async () => {
 test('top-up with custom points uses credit_price (₹1 = 1 point)', async () => {
   const r = await call('POST', '/api/cards/00012345/topup', { credits: 10, method: 'card' });
   assert.equal(r.status, 200);
-  assert.equal(r.data.card.balance, 110);
+  assert.equal(r.data.card.balance, 121, '10 custom points + 1 free');
   assert.equal(r.data.total_due, 10);
 });
 
@@ -64,7 +64,7 @@ test('play: basketball 3 min costs 40 points, timer set, extend on second scan',
   let r = await call('POST', '/api/play', { uid: '00012345', machine: 'A', minutes: 3 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.charged, 40);
-  assert.equal(r.data.balance, 70);
+  assert.equal(r.data.balance, 81);
   assert.equal(r.data.extended, false);
   const ends1 = new Date(r.data.play.ends_at).getTime();
   assert.ok(ends1 - Date.now() > 179_000 && ends1 - Date.now() <= 180_000);
@@ -87,10 +87,10 @@ test('machine busy with another card is refused', async () => {
 });
 
 test('per-game machine charges price_game and rejects when points short', async () => {
-  await call('POST', '/api/cards/issue', { uid: 'POOR1', credits: 20, method: 'cash' });
+  await call('POST', '/api/cards/issue', { uid: 'POOR1', credits: 20, method: 'cash' }); // 20 + 2 free = 22
   let r = await call('POST', '/api/play', { uid: 'POOR1', machine: 'T' });   // toy catcher = 20 points
   assert.equal(r.status, 200);
-  assert.equal(r.data.balance, 0);
+  assert.equal(r.data.balance, 2);
   r = await call('POST', '/api/play', { uid: 'POOR1', machine: 'H' });       // air hockey = 30 points
   assert.equal(r.status, 402);
   assert.equal(r.data.needed, 30);
@@ -118,22 +118,22 @@ test('adjust needs PIN and cannot go negative', async () => {
   assert.equal(r.status, 400);
   r = await call('POST', '/api/cards/CARD2/adjust', { credits: 2, note: 'ride failed' }, { 'x-admin-pin': PIN });
   assert.equal(r.status, 200);
-  assert.equal(r.data.card.balance, 52);
+  assert.equal(r.data.card.balance, 57);
 });
 
 test('return card refunds deposit (if any) and unused points', async () => {
   const r = await call('POST', '/api/cards/CARD2/return', { method: 'cash' }, { 'x-admin-pin': PIN });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.refund_deposit, 0);
-  assert.equal(r.data.refund_credits_money, 52);
-  assert.equal(r.data.refund_total, 52);
+  assert.equal(r.data.refund_credits_money, 57);
+  assert.equal(r.data.refund_total, 57);
   assert.equal(r.data.card.status, 'returned');
   const again = await call('POST', '/api/cards/CARD2/return', {}, { 'x-admin-pin': PIN });
   assert.equal(again.status, 410);
   // a returned card can be issued to a new customer
   const re = await call('POST', '/api/cards/issue', { uid: 'CARD2', package_id: 1, method: 'online' });
   assert.equal(re.status, 200);
-  assert.equal(re.data.card.balance, 50);
+  assert.equal(re.data.card.balance, 55);
 });
 
 test('report summary and CSV export are consistent', async () => {
@@ -142,7 +142,7 @@ test('report summary and CSV export are consistent', async () => {
   const t = r.data.totals;
   // sales: 100 + 10 (custom) + 50 (CARD2) + 20 (POOR1) + 50 (re-issue) = 230
   assert.equal(t.credit_sales, 230);
-  assert.equal(t.credit_refunds, 52);
+  assert.equal(t.credit_refunds, 57);
   assert.equal(t.deposits_in, 10);
   assert.equal(t.deposits_out, 0);
   assert.equal(t.credits_used, 80); // 40 + 20 + 20
@@ -156,8 +156,8 @@ test('report summary and CSV export are consistent', async () => {
 test('close shift computes expected cash from cash-method transactions', async () => {
   const r = await call('POST', '/api/shifts/close', { closing_cash: 200 });
   assert.equal(r.status, 200);
-  // cash in: 110 (issue incl deposit) + 50 (CARD2) + 20 (POOR1) - 52 (return) = 128 ; opening 100 -> 228
-  assert.equal(r.data.expected_cash, 228);
+  // cash in: 110 (issue incl deposit) + 50 (CARD2) + 20 (POOR1) - 57 (return) = 123 ; opening 100 -> 223
+  assert.equal(r.data.expected_cash, 223);
   assert.equal(r.data.totals.by_method.card, 10);
   assert.equal(r.data.totals.by_method.online, 50);
 });
@@ -182,7 +182,7 @@ test('card number generator reserves sequential printed numbers', async () => {
   // a printed number works as the card UID straight away
   r = await call('POST', '/api/cards/issue', { uid: 'CK000004', card_no: 'CK000004', package_id: 1, method: 'cash' });
   assert.equal(r.status, 200);
-  assert.equal(r.data.card.balance, 50);
+  assert.equal(r.data.card.balance, 55, '₹50 card = 55 points');
   assert.equal(r.data.total_due, 50);
 });
 
@@ -237,4 +237,24 @@ test('POS_PASSWORD creates the admin login; staff users can be added by admin', 
     x = await j('POST', `/api/users/${admin.id}/active`, { active: false }, { ...basic('admin', 'secret9'), 'x-admin-pin': '1234' });
     assert.equal(x.status, 400);
   } finally { a.close(); delete process.env.POS_PASSWORD; }
+});
+
+test('existing databases get the 10% offer applied once', async () => {
+  const { openDb } = await import('../server/db.js');
+  const { DatabaseSync } = await import('node:sqlite');
+  // openDb on a path: use a temp file instead
+  const { mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const file = join(mkdtempSync(join(tmpdir(), 'fc-')), 'old.db');
+  const seed = new DatabaseSync(file);
+  seed.exec(`CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE packages(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, credits INTEGER NOT NULL, bonus INTEGER NOT NULL DEFAULT 0, price REAL NOT NULL, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, note TEXT);
+            INSERT INTO packages(name,credits,bonus,price,note) VALUES ('50 points',50,0,50,''),('100 points',100,0,100,'most popular'),('VIP',300,30,250,'already has bonus');`);
+  seed.close();
+  const db = openDb(file);
+  const rows = db.prepare('SELECT name, credits, bonus FROM packages ORDER BY id').all().map(r => ({ ...r }));
+  assert.deepEqual(rows, [{ name: '₹50 card', credits: 50, bonus: 5 }, { name: '₹100 card', credits: 100, bonus: 10 }, { name: 'VIP', credits: 300, bonus: 30 }]);
+  db.close();
+  const again = openDb(file); // second start: nothing changes
+  assert.equal(again.prepare("SELECT bonus FROM packages WHERE name='₹50 card'").get().bonus, 5);
+  again.close();
 });

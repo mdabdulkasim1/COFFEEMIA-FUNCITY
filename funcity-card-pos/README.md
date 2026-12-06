@@ -107,8 +107,9 @@ plug or relay with an HTTP API works, e.g. a Shelly plug: `http://192.168.1.50/r
 
 ## Points and prices
 
-- **₹1 = 1 point** (Setup → *Price of 1 point*). Packages are seeded at 50 / 100 / 200 / 500 points at par.
-  For offers like "75 points for ₹50", edit a package and put 25 in *Bonus*.
+- **₹1 = 1 point, plus 10% free.** A ₹50 card gives 55 points, ₹100 gives 110, ₹200 gives 220, ₹500 gives 550.
+  Custom amounts get the same 10% (Setup → *Free % on custom points*). Change any package's *Bonus* in
+  Setup → Packages to alter the offer.
 - Machines are seeded with placeholder points per 1 / 2 / 3 minutes (rides 10 / 20 / 30, basketball 20 / 30 / 40,
   RC racing 20 / 40 / 50, air hockey 30 per game, toy catcher 20 per play). **Set your real prices in Setup.**
 - Card deposit is **0** by default. Set an amount in Setup if you want a refundable deposit.

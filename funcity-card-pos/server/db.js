@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   currency: '₹',
   credit_price: '1',                // rupees per 1 point (₹100 paid = 100 points)
   card_deposit: '0',                // refundable deposit per card (0 = none)
+  custom_bonus_percent: '10',       // free points added on custom (non-package) top-ups
   refund_credits_on_return: '1',    // 1 = pay back unused points when a card is returned
   card_prefix: 'CK',                // printed card numbers: CK000001, CK000002 …
   card_digits: '6',
@@ -40,12 +41,12 @@ const SEED_MACHINES = [
   ['T',  'Toy Catcher',             'T',  'game', null, null, null, 20, 'Supplier item 7 · 95×82×210 cm · 85 kg · per play'],
 ];
 
-// ₹1 = 1 point. Add bonus points in Setup if you want offers like 75 points for ₹50.
+// ₹1 = 1 point, plus 10% free on every package (₹50 card = 55 points). Edit in Setup → Packages.
 const SEED_PACKAGES = [
-  ['50 points',  50,  0, 50,  ''],
-  ['100 points', 100, 0, 100, 'most popular'],
-  ['200 points', 200, 0, 200, ''],
-  ['500 points', 500, 0, 500, 'birthdays & groups'],
+  ['₹50 card',  50,  5,  50,  '10% free'],
+  ['₹100 card', 100, 10, 100, 'most popular · 10% free'],
+  ['₹200 card', 200, 20, 200, '10% free'],
+  ['₹500 card', 500, 50, 500, '10% free · birthdays & groups'],
 ];
 
 export function openDb(path) {
@@ -167,6 +168,14 @@ function seed(db) {
   if (nPackages === 0) {
     const ip = db.prepare('INSERT INTO packages(name,credits,bonus,price,sort,note) VALUES (?,?,?,?,?,?)');
     SEED_PACKAGES.forEach((p, i) => ip.run(p[0], p[1], p[2], p[3], i, p[4]));
+  }
+  // One-time upgrade for databases created before the 10% offer: "50 points" (no bonus) -> "₹50 card" with 5 free.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key='migr_bonus10'").get()) {
+    db.prepare(`UPDATE packages SET bonus = CAST(credits / 10 AS INTEGER),
+                  name = '₹' || CAST(CAST(price AS INTEGER) AS TEXT) || ' card',
+                  note = CASE WHEN note LIKE '%most popular%' THEN 'most popular · 10% free' ELSE '10% free' END
+                WHERE bonus = 0 AND name GLOB '[0-9]* points' AND credits >= 10`).run();
+    ins.run('migr_bonus10', '1');
   }
 }
 

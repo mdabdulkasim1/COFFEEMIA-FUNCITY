@@ -120,7 +120,7 @@ function renderCardPanel() {
       </div>
       <h3 style="margin-top:8px">Choose a package</h3>
       <div class="pkgs" id="pkgPick">${pkgButtons()}</div>
-      <div class="row" style="margin-top:10px"><label style="margin:0">Or custom points</label><input id="fCredits" type="number" min="0" step="1" style="width:120px" placeholder="0"><span class="muted small">at ${money(state.settings.credit_price)} per point</span></div>`;
+      <div class="row" style="margin-top:10px"><label style="margin:0">Or custom points</label><input id="fCredits" type="number" min="0" step="1" style="width:120px" placeholder="0"><span class="muted small">at ${money(state.settings.credit_price)} per point${Number(state.settings.custom_bonus_percent) ? ` · ${state.settings.custom_bonus_percent}% free` : ''}</span></div>`;
     wirePurchasePick(p, 'issue');
     return;
   }
@@ -132,7 +132,7 @@ function renderCardPanel() {
     </div>
     ${activeHtml}
     ${c.status === 'active' ? `<h3 style="margin-top:12px">Top up</h3><div class="pkgs" id="pkgPick">${pkgButtons()}</div>
-    <div class="row" style="margin-top:10px"><label style="margin:0">Or custom points</label><input id="fCredits" type="number" min="0" step="1" style="width:120px" placeholder="0"><span class="muted small">at ${money(state.settings.credit_price)} per point</span></div>` : ''}
+    <div class="row" style="margin-top:10px"><label style="margin:0">Or custom points</label><input id="fCredits" type="number" min="0" step="1" style="width:120px" placeholder="0"><span class="muted small">at ${money(state.settings.credit_price)} per point${Number(state.settings.custom_bonus_percent) ? ` · ${state.settings.custom_bonus_percent}% free` : ''}</span></div>` : ''}
     <div class="row" style="margin-top:14px">
       ${c.status === 'active' ? `<button class="btn sm" id="actAdjust">± Adjust points</button><button class="btn sm" id="actBlock">Block card</button>` : `<button class="btn sm green" id="actUnblock">Unblock card</button>`}
       <button class="btn sm danger" id="actReturn">Return card &amp; refund</button>
@@ -159,7 +159,8 @@ function wirePurchasePick(root, kind) {
   $('#fCredits', root).addEventListener('input', e => {
     $$('.pkg', root).forEach(x => x.classList.remove('sel'));
     const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
-    if (n) setCart(kind, { credits: n, label: `${n} points`, amount: Math.round(n * state.settings.credit_price * 100) / 100 });
+    const bonus = Math.floor(n * (Number(state.settings.custom_bonus_percent) || 0) / 100);
+    if (n) setCart(kind, { credits: n, label: bonus ? `${n} + ${bonus} free points` : `${n} points`, amount: Math.round(n * state.settings.credit_price * 100) / 100 });
     else if (kind === 'issue') setCart('issue', null); else { state.cart = null; renderCart(); }
   });
   if (kind === 'issue') setCart('issue', null);
